@@ -112,6 +112,34 @@ def test_unknown_target_is_honest():
     cli = subprocess.run([sys.executable, str(HERE / "blast.py"), "ask"],
                          capture_output=True, text=True)
     assert cli.returncode == 2 and "Traceback" not in cli.stderr, cli
+    # The shipped client configuration is a working one, not a
+    # sketch (2026-12-10): .mcp.json (the project-scoped MCP shape
+    # Claude Code reads) names the venv interpreter and
+    # mcp_server.py, and a full initialize / tools/list / tools/call
+    # exchange through its args returns the demo radius. The exact
+    # command is used when the venv exists; a checkout tested with
+    # another interpreter keeps the config's args and that binary.
+    cfg = json.loads((HERE / ".mcp.json").read_text())["mcpServers"]["blast-radius"]
+    assert cfg == {"type": "stdio", "command": ".venv/bin/python",
+                   "args": ["mcp_server.py"]}, cfg
+    cmd = cfg["command"] if (HERE / cfg["command"]).exists() else sys.executable
+    msgs = "\n".join(json.dumps(m) for m in [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "protocolVersion": "2024-11-05", "capabilities": {},
+            "clientInfo": {"name": "test", "version": "1"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
+            "name": "blast_radius", "arguments": {"target": "discount"}}}])
+    out = subprocess.run([cmd] + cfg["args"], cwd=HERE, input=msgs,
+                         capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    replies = [json.loads(x) for x in out.stdout.splitlines()]
+    assert len(replies) == 3, replies
+    assert replies[0]["result"]["serverInfo"]["name"] == "blast-radius"
+    answer = json.loads(replies[2]["result"]["content"][0]["text"])
+    assert answer["target"] == "pricing.discount", answer
+    assert {d["hops"] for d in answer["dependents"]} == {1, 2, 3}, answer
 
 
 def test_recursive_ingest_nested_package():
@@ -335,6 +363,16 @@ def test_ambiguous_bare_name_is_disclosed():
         assert {d["name"] for d in ra["dependents"]} == {"a.caller_a"}, ra
         rb = blast_radius(store, "b.helper")
         assert {d["name"] for d in rb["dependents"]} == {"b.caller_b"}, rb
+        # A caller that neither defines nor imports a duplicated
+        # name is wired to neither (2026-12-10): before the fix it
+        # appeared in both helpers' radii.
+        (Path(td) / "repo" / "c.py").write_text(
+            "def stray():\n    return helper()\n")
+        store2 = Path(td) / "g2.relate"
+        ingest(Path(td) / "repo", store2)
+        for q in ("a.helper", "b.helper"):
+            assert "c.stray" not in {d["name"] for d in
+                blast_radius(store2, q)["dependents"]}, q
 
 
 def test_record_back_refuses_ambiguous_name():

@@ -380,8 +380,13 @@ def _resolve(caller: str, bare: str, functions: dict, files: dict,
 
     A bare name used inside a file means, in order: a function defined
     in that same file; else a function in a module that file imports;
-    else — only when neither resolves — every function with that bare
-    name. Before 2026-11-20 every same-named function received the
+    else no edge at all. That last case matters: until 2026-12-10 a
+    caller that neither defined nor imported a duplicated name was
+    wired to every function carrying it, so each radius silently
+    contained a caller the source never connected to it. An
+    unresolvable duplicated name is now left unresolved, the same
+    honest boundary as an ambiguous ask. Before 2026-11-20 every
+    same-named function received the
     edge, so on any repository with duplicate bare names (two modules
     each defining `helper`) one function's radius silently contained
     another function's callers.
@@ -409,7 +414,7 @@ def _resolve(caller: str, bare: str, functions: dict, files: dict,
             mod = c.rsplit(".", 1)[0]
             if mod == imp or mod.endswith("." + imp):
                 imported.append(c)
-    return imported if imported else list(cands)
+    return list(dict.fromkeys(imported))
 
 
 def ingest(root: Path, store: Path) -> dict:
@@ -497,7 +502,7 @@ def blast_radius(store: Path, target: str, max_hops: int = 4) -> dict:
     (``ambiguous: True`` with every match named) and returns no
     radius, rather than silently answering for the first match.
     Call edges are resolved per file (same file, then imported
-    modules, then all matches) so one function's radius never
+    modules; an unresolvable duplicated name gets no edge) so one function's radius never
     silently contains another same-named function's callers.
     """
     if not isinstance(target, str) or not target.strip():

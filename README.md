@@ -40,6 +40,7 @@ python3 -m venv .venv                  # measured on Python 3.12
 .venv/bin/python blast.py ask discount 2         # same answer, hop limit 2 (echoed in the result)
 .venv/bin/python test_blast.py                   # the proof suite (17 tests)
 .venv/bin/python blast.py record chg-demo "tighten bounds" discount   # record-back
+.venv/bin/python scale_check.py                # measured scale run (stdlib asyncio)
 echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"blast_radius","arguments":{"target":"discount"}}}' | .venv/bin/python mcp_server.py
 ```
 
@@ -126,7 +127,26 @@ package whole (5 files, 31 functions, 24 unique call edges,
 re-measured 2026-12-10 with own-scope call attribution) puts the public
 `json.loads` 3 hops from the scanner's `scan_once`. The recorded run
 is kept in `demo-scale-2026-11-19.txt`; both claims are exercised by
-the proof suite.
+the proof suite. At larger scale, `scale_check.py` statically ingests
+the running interpreter's CPython standard-library `asyncio` package
+whole — measured 2026-12-10 on CPython 3.12.3: 33 files, 14,299 source
+lines, 1,003 functions, 2,022 call edges, no skipped files, ingest
+24.601 seconds on that machine and the radius query 0.021 seconds.
+Its example answer is checkable by hand: `base_events.run_forever`
+sits 1 hop from `base_events._run_once` and
+`base_events.run_until_complete` 2 hops. Counts are interpreter-version
+specific and timings machine-specific; the recorded run is
+`demo-scale-asyncio-2026-12-10.txt`. A duplicated name a caller
+neither defines nor imports gets no edge, rather than an edge to every
+function carrying it (proven by the suite).
+
+For an agent harness, the repository ships `.mcp.json`, the
+project-scoped MCP configuration shape Claude Code reads, pointing at
+`.venv/bin/python mcp_server.py`. The suite runs a full initialize,
+tools/list, and tools/call exchange through that configuration's
+arguments and checks the demo radius comes back. Terminal captures of
+the demo answer and the scale run, rendered from their real output, are
+in `screenshots/`.
 
 ## Tools and AI use
 

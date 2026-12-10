@@ -1,0 +1,40 @@
+# Measured scale run 2026-12-10: .venv/bin/python scale_check.py
+# Static AST ingest of the running interpreter's CPython stdlib asyncio;
+# none of it imported or run. Counts are CPython 3.12.3-specific,
+# timings machine-specific. Chain checked by hand in base_events.py:
+# run_forever calls self._run_once(); run_until_complete calls run_forever.
+
+{
+  "package": "CPython standard library asyncio",
+  "python": "3.12.3",
+  "source_lines": 14299,
+  "ingest": {
+    "files": 33,
+    "functions": 1003,
+    "call_edges": 2022,
+    "cochange_edges": 0,
+    "skipped_files": [],
+    "skipped": []
+  },
+  "ingest_seconds": 24.601,
+  "query_seconds": 0.021,
+  "ask_base_events._run_once": {
+    "target": "base_events._run_once",
+    "found": true,
+    "max_hops": 4,
+    "dependents": [
+      {
+        "name": "base_events.run_forever",
+        "hops": 1,
+        "score": 1.0
+      },
+      {
+        "name": "base_events.run_until_complete",
+        "hops": 2,
+        "score": 0.5
+      }
+    ],
+    "tests": [],
+    "cochange": []
+  }
+}
