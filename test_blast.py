@@ -206,6 +206,19 @@ def test_recursive_ingest_nested_package():
         imp = {(r["a"], r["b"]) for r in cur.fetchall()}
         conn.close()
         assert ("c.py", "b.py") in imp, imp
+    # Relative imports (2026-12-10): `from .b import helper` in
+    # pkg/ must not also wire the caller to z.b.helper.
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td) / "repo"
+        (root / "pkg").mkdir(parents=True); (root / "z").mkdir()
+        (root / "pkg" / "b.py").write_text("def helper():\n    return 1\n")
+        (root / "z" / "b.py").write_text("def helper():\n    return 2\n")
+        (root / "pkg" / "a.py").write_text(
+            "from .b import helper\n\ndef go():\n    return helper()\n")
+        store = Path(td) / "g.relate"
+        assert ingest(root, store)["call_edges"] == 1
+        assert blast_radius(store, "pkg.b.helper")["dependents"]
+        assert not blast_radius(store, "z.b.helper")["dependents"]
 
 
 def test_live_git_log_cochange():

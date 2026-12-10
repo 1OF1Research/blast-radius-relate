@@ -146,9 +146,24 @@ def parse_repo(root: Path):
                     if a.asname:
                         aliases[a.asname] = a.name.rsplit(".", 1)[-1]
             elif isinstance(n, ast.ImportFrom):
-                if n.module:
-                    imports += [n.module] + [f"{n.module}.{a.name}"
-                                             for a in n.names]
+                module = n.module
+                if n.level:
+                    # A relative import names one package, not every
+                    # package sharing its tail: before 2026-12-10
+                    # `from .b import helper` in pkg/ recorded just
+                    # "b", so the caller was wired to z.b.helper as
+                    # well as pkg.b.helper. Resolve the level against
+                    # this file's own package; a level above the
+                    # ingested root resolves to nothing, honestly.
+                    parts = mod.split(".") if rel.endswith("/__init__.py") \
+                        else mod.split(".")[:-1]
+                    if n.level - 1 > len(parts):
+                        continue
+                    base = parts[:len(parts) - (n.level - 1)]
+                    module = ".".join(base + ([module] if module else []))
+                if module:
+                    imports += [module] + [f"{module}.{a.name}"
+                                           for a in n.names]
                 else:
                     imports += [a.name for a in n.names]
                 for a in n.names:

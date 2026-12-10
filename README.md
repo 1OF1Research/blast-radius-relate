@@ -81,7 +81,9 @@ multi-name import (`import os, b`) is kept, an aliased import
 (`from b import helper as h`) resolves calls to `h()` to the
 function it names (as does a module-level plain name alias),
 and calling a function twice is one edge, not two (all proven
-by the suite). The ingest is static: runtime dispatch such as
+by the suite). A relative import names its own package only:
+`from .b import helper` inside `pkg/` never wires the caller to a
+same-named function in another package (proven by the suite). The ingest is static: runtime dispatch such as
 `getattr(obj, name)()` is not resolved, and no answer claims
 it is.
 A callable bound through `functools.partial`
