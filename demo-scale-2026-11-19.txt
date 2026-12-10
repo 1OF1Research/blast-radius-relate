@@ -1,0 +1,90 @@
+# Scale demonstration run — 2026-11-19, re-measured 2026-12-10
+# (own-scope call attribution + edge dedupe; earlier 29/39 counted
+# nested-scope inheritance and repeated calls, hops unchanged)
+# Real code the build did not ship: CPython 3.12 stdlib `json` package,
+# copied from the running interpreter's stdlib, ingested whole.
+
+ingest: {"files": 5, "functions": 31, "call_edges": 24, "cochange_edges": 0, "skipped_files": [], "skipped": []}
+
+ask scan_once (default max_hops=4):
+{
+  "target": "scanner.scan_once",
+  "found": true,
+  "max_hops": 4,
+  "dependents": [
+    {
+      "name": "decoder.JSONArray",
+      "hops": 1,
+      "score": 1.0
+    },
+    {
+      "name": "decoder.JSONObject",
+      "hops": 1,
+      "score": 1.0
+    },
+    {
+      "name": "decoder.raw_decode",
+      "hops": 1,
+      "score": 1.0
+    },
+    {
+      "name": "decoder.decode",
+      "hops": 2,
+      "score": 0.5
+    },
+    {
+      "name": "__init__.loads",
+      "hops": 3,
+      "score": 0.333
+    },
+    {
+      "name": "__init__.load",
+      "hops": 4,
+      "score": 0.25
+    },
+    {
+      "name": "tool.main",
+      "hops": 4,
+      "score": 0.25
+    }
+  ],
+  "tests": [],
+  "cochange": []
+}
+
+ask scan_once (max_hops=2 — the limit is honored and echoed):
+{
+  "target": "scanner.scan_once",
+  "found": true,
+  "max_hops": 2,
+  "dependents": [
+    {
+      "name": "decoder.JSONArray",
+      "hops": 1,
+      "score": 1.0
+    },
+    {
+      "name": "decoder.JSONObject",
+      "hops": 1,
+      "score": 1.0
+    },
+    {
+      "name": "decoder.raw_decode",
+      "hops": 1,
+      "score": 1.0
+    },
+    {
+      "name": "decoder.decode",
+      "hops": 2,
+      "score": 0.5
+    }
+  ],
+  "tests": [],
+  "cochange": []
+}
+
+# Reading: an agent editing the scanner's scan_once is connected,
+# through real call edges, to decoder.raw_decode (1 hop),
+# decoder.decode (2 hops), the public json.loads (3 hops), and
+# json.load / json.tool main (4 hops) — none of it visible from
+# the scanner file alone.

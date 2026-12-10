@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+# .cypherlite.lock files are store existence markers, not runtime
+# locks: Relate refuses to open a shipped store without them
+# (measured 2026-12-10). Only the empty writer files stay out.
+**/.cypherlite.writer
