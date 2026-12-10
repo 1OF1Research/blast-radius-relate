@@ -154,9 +154,19 @@ def test_recursive_ingest_nested_package():
         (root / "b.py").write_text("def helper():\n    return 2\n")
         (root / "c.py").write_text(
             "import os, b\n\ndef caller():\n    return b.helper()\n")
+        # Aliased import (2026-12-10): the source calls h(), and
+        # before the fix that caller was absent from helper's radius.
+        (root / "d.py").write_text(
+            "from b import helper as h\n\ny = h\n\n"
+            "def alias_caller():\n    return h()\n\n"
+            "def name_alias_caller():\n    return y()\n")
         store = Path(td) / "g.relate"
         stats = ingest(root, store)
-        assert stats["call_edges"] == 4, stats
+        assert stats["call_edges"] == 6, stats
+        helper_by = {d["name"]: d["hops"] for d in
+                     blast_radius(store, "helper")["dependents"]}
+        assert helper_by["d.alias_caller"] == 1, helper_by
+        assert helper_by["d.name_alias_caller"] == 1, helper_by
         by = {d["name"]: d["hops"]
               for d in blast_radius(store, "base")["dependents"]}
         assert by["m.inner"] == 1 and by["m.outer"] == 2, by

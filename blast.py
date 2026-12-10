@@ -134,16 +134,36 @@ def parse_repo(root: Path):
         # Every name an import binds counts: before 2026-12-10 only
         # names[0] was kept, so `import os, b` lost b entirely.
         imports = []
+        # An alias is the name the source actually calls: before
+        # 2026-12-10 `from a import target as t` recorded the import
+        # but a call to t() resolved to nothing, so that caller was
+        # silently absent from target's radius.
+        aliases = {}
         for n in ast.walk(tree):
             if isinstance(n, ast.Import):
                 imports += [a.name for a in n.names]
+                for a in n.names:
+                    if a.asname:
+                        aliases[a.asname] = a.name.rsplit(".", 1)[-1]
             elif isinstance(n, ast.ImportFrom):
                 if n.module:
                     imports += [n.module] + [f"{n.module}.{a.name}"
                                              for a in n.names]
                 else:
                     imports += [a.name for a in n.names]
+                for a in n.names:
+                    if a.asname:
+                        aliases[a.asname] = a.name
         files[rel] = imports
+        # Module-level plain name alias (`x = target`): the source
+        # calls x(), and before 2026-12-10 that caller was absent too.
+        # Module level only, so a local variable never aliases a file.
+        for n in tree.body:
+            if isinstance(n, ast.Assign) and len(n.targets) == 1 \
+                    and isinstance(n.targets[0], ast.Name) \
+                    and isinstance(n.value, ast.Name):
+                aliases[n.targets[0].id] = aliases.get(n.value.id,
+                                                       n.value.id)
         # Scope per function node: the chain of enclosing class and
         # function names, from a parent map. A bare name unique in
         # its module keeps the flat qualified name every recorded
@@ -222,6 +242,8 @@ def parse_repo(root: Path):
             """
             f = sub.func
             if isinstance(f, ast.Name):
+                if f.id not in flat_count:
+                    return aliases.get(f.id, f.id), None
                 return f.id, None
             if not isinstance(f, ast.Attribute):
                 return None
@@ -230,6 +252,8 @@ def parse_repo(root: Path):
                 hint = recv.id
                 if hint == "self" and own_scope:
                     hint = own_scope[-1]
+                elif hint not in flat_count:
+                    hint = aliases.get(hint, hint)
             elif isinstance(recv, ast.Call) and \
                     isinstance(recv.func, ast.Name):
                 hint = recv.func.id
@@ -286,7 +310,9 @@ def parse_repo(root: Path):
                 if got:
                     calls.append((qname, got[0], got[1]))
             if wraps is not None:
-                calls.append((qname, wraps[0], wraps[1]))
+                wrapped = wraps[0] if wraps[0] in flat_count else \
+                    aliases.get(wraps[0], wraps[0])
+                calls.append((qname, wrapped, wraps[1]))
             if path.name.startswith("test_"):
                 for sub in own_calls(node):
                     got = call_of(sub, scopes[id(node)])

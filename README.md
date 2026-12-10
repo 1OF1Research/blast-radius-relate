@@ -76,8 +76,13 @@ test calling it is linked as covering it (proven by the suite
 on a constructed repository whose service value is a lambda).
 Calls belong to their own scope: a nested function's calls are
 its own, never inherited by the outer function, every name in a
-multi-name import (`import os, b`) is kept, and calling a
-function twice is one edge, not two (all proven by the suite).
+multi-name import (`import os, b`) is kept, an aliased import
+(`from b import helper as h`) resolves calls to `h()` to the
+function it names (as does a module-level plain name alias),
+and calling a function twice is one edge, not two (all proven
+by the suite). The ingest is static: runtime dispatch such as
+`getattr(obj, name)()` is not resolved, and no answer claims
+it is.
 A callable bound through `functools.partial`
 (`run = partial(base)`, plain or annotated assignment) is a
 function the same way: it gets a node under its bound name, the
