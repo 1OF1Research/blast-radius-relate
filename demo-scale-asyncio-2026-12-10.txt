@@ -11,13 +11,13 @@
   "ingest": {
     "files": 33,
     "functions": 1003,
-    "call_edges": 2022,
+    "call_edges": 2002,
     "cochange_edges": 0,
     "skipped_files": [],
     "skipped": []
   },
-  "ingest_seconds": 24.601,
-  "query_seconds": 0.021,
+  "ingest_seconds": 35.346,
+  "query_seconds": 0.182,
   "ask_base_events._run_once": {
     "target": "base_events._run_once",
     "found": true,

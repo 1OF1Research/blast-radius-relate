@@ -415,21 +415,29 @@ def _resolve(caller: str, bare: str, functions: dict, files: dict,
     cands = by_bare.get(bare, [])
     if len(cands) <= 1:
         return list(cands)
-    if hint:
-        hinted = [c for c in cands if hint in c.split(".")[:-1]]
-        if hinted:
-            return hinted
     caller_file = functions[caller]
     same_file = [c for c in cands if functions[c] == caller_file]
-    if same_file:
-        return same_file
     imported = []
     for imp in files.get(caller_file, []):
         for c in cands:
             mod = c.rsplit(".", 1)[0]
             if mod == imp or mod.endswith("." + imp):
                 imported.append(c)
-    return list(dict.fromkeys(imported))
+    imported = list(dict.fromkeys(imported))
+    if hint:
+        hinted = [c for c in cands if hint in c.split(".")[:-1]]
+        if hinted:
+            # A tail hint can name two packages (`from pkg import b`
+            # then b.helper(), beside z.b.helper): before 2026-12-10
+            # both received the edge. When the caller's own file or
+            # imports identify some of the hinted candidates, that
+            # evidence narrows the hint; it never widens it.
+            reachable = same_file or imported
+            narrowed = [c for c in hinted if c in reachable]
+            return narrowed or hinted
+    if same_file:
+        return same_file
+    return imported
 
 
 def ingest(root: Path, store: Path) -> dict:
@@ -566,6 +574,11 @@ def blast_radius(store: Path, target: str, max_hops: int = 4) -> dict:
         {"n": qname})
     best = {}
     for row in cur.fetchall():
+        # A cycle can walk back to the target; the radius answers
+        # what ELSE is connected, so the target is never its own
+        # dependent (2026-12-10).
+        if row["name"] == qname:
+            continue
         if row["name"] not in best or row["hops"] < best[row["name"]]:
             best[row["name"]] = row["hops"]
     dependents = [{"name": n, "hops": h,

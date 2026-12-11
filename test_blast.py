@@ -386,6 +386,29 @@ def test_ambiguous_bare_name_is_disclosed():
         for q in ("a.helper", "b.helper"):
             assert "c.stray" not in {d["name"] for d in
                 blast_radius(store2, q)["dependents"]}, q
+        # A tail hint names two packages (2026-12-10): `from pkg
+        # import b` then b.helper() used to wire the caller to
+        # z.b.helper as well; the caller's imports narrow the hint.
+        # A cycle never lists the target as its own dependent.
+        root3 = Path(td) / "tail"
+        for rel, text in {
+                "pkg/__init__.py": "", "z/__init__.py": "",
+                "pkg/b.py": "def helper():\n    return 1\n",
+                "z/b.py": "def helper():\n    return 2\n",
+                "main.py": "from pkg import b\n\n\ndef go():\n"
+                           "    return b.helper()\n",
+                "cyc.py": "def a():\n    return b2()\n\n\n"
+                          "def b2():\n    return a()\n"}.items():
+            f = root3 / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text)
+        store3 = Path(td) / "g3.relate"
+        ingest(root3, store3)
+        assert {d["name"] for d in blast_radius(
+            store3, "pkg.b.helper")["dependents"]} == {"main.go"}
+        assert blast_radius(store3, "z.b.helper")["dependents"] == []
+        assert {d["name"] for d in blast_radius(
+            store3, "cyc.a")["dependents"]} == {"cyc.b2"}
 
 
 def test_record_back_refuses_ambiguous_name():
