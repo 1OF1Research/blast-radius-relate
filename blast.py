@@ -448,10 +448,14 @@ def _resolve(caller: str, bare: str, functions: dict, files: dict,
     same_file = [c for c in cands if functions[c] == caller_file]
     imported = []
     for imp in files.get(caller_file, []):
-        for c in cands:
-            mod = c.rsplit(".", 1)[0]
-            if mod == imp or mod.endswith("." + imp):
-                imported.append(c)
+        # An exact module outranks a shared tail: before 2026-12-11
+        # `from .b import helper` at an ingested package root (the
+        # scale run's shape) wired the caller to z.b.helper beside
+        # b.helper. The tail stays only as a fallback when no
+        # ingested module carries the imported name exactly.
+        exact = [c for c in cands if c.rsplit(".", 1)[0] == imp]
+        imported += exact or [c for c in cands
+                              if c.rsplit(".", 1)[0].endswith("." + imp)]
     imported = list(dict.fromkeys(imported))
     if hint:
         hinted = [c for c in cands if hint in c.split(".")[:-1]]
