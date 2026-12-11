@@ -676,6 +676,30 @@ def test_partial_bound_callables_are_functions():
         assert by_base["handlers.caller"] == 2, by_base
 
 
+def test_real_checkout_shape():
+    """Environment dirs excluded; *_test.py covers; coding cookie read.
+
+    Measured before the fix (2026-12-10): .venv/lib/dep.py was
+    ingested as project code, app_test.py produced no coverage, and
+    valid latin-1 source with a PEP 263 cookie was skipped.
+    """
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td) / "repo"; (root / ".venv/lib").mkdir(parents=True)
+        (root / "app.py").write_text("def target():\n    return 1\n")
+        (root / "app_test.py").write_text(
+            "from app import target\n\n\ndef test_a():\n    target()\n")
+        (root / ".venv/lib/dep.py").write_text("def vendored():\n    pass\n")
+        (root / "latin.py").write_bytes(
+            "# -*- coding: latin-1 -*-\n# caf\xe9\ndef encoded():\n    pass\n".encode("latin-1"))
+        store = Path(td) / "g.relate"; stats = ingest(root, store)
+        assert stats["files"] == 3 and stats["skipped_files"] == [], stats
+        r = blast_radius(store, "target")
+        assert "app_test.test_a" in r["tests"], r
+        assert blast_radius(store, "encoded")["found"]
+        assert not blast_radius(store, "vendored")["found"]
+
+
 if __name__ == "__main__":
     setup_module()
     for name, fn in sorted(list(globals().items())):

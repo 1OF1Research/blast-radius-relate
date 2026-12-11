@@ -13,8 +13,7 @@ gets truer with every change instead of going stale.
 ## How we use Relate, and why
 
 - **Mode: directory store** (`graph.relate/`, created by Relate 1.1.0's
-  Python library `relate-db`). The contest rules accept a persistent
-  store as a directory or a single file. We chose the persisted store —
+  Python library `relate-db`). A persistent Relate store can be a directory or a single file. We chose the persisted store —
   never in-memory only — so the graph ships inside the repository and a
   judge can inspect it after the app stops.
 - **Why Relate:** the product question is a multi-hop traversal —
@@ -38,7 +37,7 @@ python3 -m venv .venv                  # measured on Python 3.12
 .venv/bin/python blast.py ingest                 # parse sample_repo/ -> graph.relate/
 .venv/bin/python blast.py ask discount           # the blast radius of pricing.discount
 .venv/bin/python blast.py ask discount 2         # same answer, hop limit 2 (echoed in the result)
-.venv/bin/python test_blast.py                   # the proof suite (17 tests)
+.venv/bin/python test_blast.py                   # the proof suite (18 tests)
 .venv/bin/python blast.py record chg-demo "tighten bounds" discount   # record-back
 .venv/bin/python scale_check.py                # measured scale run (stdlib asyncio)
 echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"blast_radius","arguments":{"target":"discount"}}}' | .venv/bin/python mcp_server.py
@@ -92,6 +91,7 @@ function the same way: it gets a node under its bound name, the
 function it wraps is recorded as called by it, and callers of
 its name resolve to it (proven by the suite on a constructed
 repository whose handler is a partial).
+A real checkout's environment and vendored directories (.venv, site-packages, node_modules and the like) are excluded, pytest's *_test.py files count as tests beside test_*.py, and source encoding cookies are honored (all proven by the suite).
 Failures are answers, not losses: a missing repository root or a
 malformed history fixture is refused before the previous store is
 touched, record-back refuses unknown names and repeated change

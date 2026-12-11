@@ -72,6 +72,16 @@ import relate
 
 
 # ---------------------------------------------------------------- ingest
+_SKIP_DIRS = {"__pycache__", ".git", ".venv", "venv", ".tox", ".nox",
+              "site-packages", "node_modules"}
+
+
+def _is_test_file(rel):
+    """pytest's default file shapes: test_*.py and *_test.py."""
+    name = Path(rel).name
+    return name.startswith("test_") or name.endswith("_test.py")
+
+
 def _partial_callable(call):
     """(bare name, receiver hint) of the callable a partial wraps.
 
@@ -119,14 +129,20 @@ def parse_repo(root: Path):
     """
     files, functions, calls, covers, skipped = {}, {}, [], [], []
     for path in sorted(root.rglob("*.py")):
-        if "__pycache__" in path.parts:
-            continue
         rel = path.relative_to(root).as_posix()
+        # A real checkout carries its environment beside its code:
+        # before 2026-12-10 ingesting a repository root also ingested
+        # .venv/site-packages, so vendored functions polluted radii.
+        if _SKIP_DIRS & set(Path(rel).parts[:-1]):
+            continue
         mod = rel[:-3].replace("/", ".")
         if mod.endswith(".__init__"):
             mod = mod[: -len(".__init__")]
         try:
-            tree = ast.parse(path.read_text())
+            # Bytes, not text: ast.parse honors a PEP 263 coding
+            # cookie; read_text() forced UTF-8 and skipped valid
+            # latin-1 source before 2026-12-10.
+            tree = ast.parse(path.read_bytes())
         except (SyntaxError, UnicodeDecodeError, ValueError,
                 OSError) as e:
             skipped.append({"file": rel, "error": f"{type(e).__name__}: {e}"})
@@ -328,7 +344,7 @@ def parse_repo(root: Path):
                 wrapped = wraps[0] if wraps[0] in flat_count else \
                     aliases.get(wraps[0], wraps[0])
                 calls.append((qname, wrapped, wraps[1]))
-            if path.name.startswith("test_"):
+            if _is_test_file(rel):
                 for sub in own_calls(node):
                     got = call_of(sub, scopes[id(node)])
                     if got:
@@ -462,7 +478,7 @@ def ingest(root: Path, store: Path) -> dict:
     for fname in files:
         cur.execute("CREATE (:File {path: $p})", {"p": fname})
     for q, fname in functions.items():
-        label = "Test" if Path(fname).name.startswith("test_") else "Function"
+        label = "Test" if _is_test_file(fname) else "Function"
         cur.execute(f"CREATE (:{label} {{name: $n, file: $f}})", {"n": q, "f": fname})
         cur.execute("MATCH (f:File {path: $p}), (g {name: $n}) "
                     "CREATE (f)-[:DEFINES]->(g)", {"p": fname, "n": q})
