@@ -503,6 +503,19 @@ def test_unparseable_file_is_skipped_not_fatal():
         # missing root used to replace it with an empty store, and
         # a malformed history.json raised after deletion.
         record_change(store, "keep-1", "before", ["base"])
+        # Wrong-shaped but valid JSON is refused the same way
+        # (2026-12-10): it used to raise KeyError/TypeError, or
+        # silently yield no co-change edges for {"files": "a.py"}.
+        for payload in ('[{"x": 1}]', '"str"', '[{"files": "a.py"}]',
+                        '[{"files": [1, 2]}]'):
+            (root / "history.json").write_text(payload)
+            try:
+                ingest(root, store)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f"history {payload} must raise")
+            assert blast_radius(store, "base")["found"], payload
         (root / "history.json").write_text("{broken")
         for bad_root in (Path(td) / "nope", root):
             try:

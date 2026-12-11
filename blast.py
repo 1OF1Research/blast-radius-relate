@@ -400,7 +400,20 @@ def cochange_counts(root: Path) -> dict:
         pass
     hist_file = root / "history.json"
     if hist_file.exists():
-        for entry in json.loads(hist_file.read_text()):
+        # Valid JSON is not a valid fixture: before 2026-12-10 a
+        # wrong-shaped history raised KeyError/TypeError (a traceback
+        # the CLI does not catch) or, for {"files": "a.py"}, silently
+        # yielded no edges. Refuse the shape as a named ValueError,
+        # before ingest touches the previous store.
+        history = json.loads(hist_file.read_text())
+        if not isinstance(history, list) or not all(
+                isinstance(e, dict) and isinstance(e.get("files"), list)
+                and all(isinstance(f, str) for f in e["files"])
+                for e in history):
+            raise ValueError(
+                "history.json must be a list of "
+                '{"files": [path, ...]} entries')
+        for entry in history:
             add([f for f in entry["files"] if f.endswith(".py")])
     return counts
 
