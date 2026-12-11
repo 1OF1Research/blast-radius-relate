@@ -125,25 +125,28 @@ so one function's radius never silently contains another
 same-named function's callers; record-back refuses an ambiguous
 name on the same law. The same machinery is proven on real code the
 build did not ship: ingesting the CPython standard library's `json`
-package whole (5 files, 31 functions, 24 unique call edges,
-re-measured 2026-12-10 with own-scope call attribution) puts the public
+package whole (5 files, 31 functions, 22 unique call edges,
+re-measured 2026-12-11 with own-scope and parameter-scope call attribution) puts the public
 `json.loads` 3 hops from the scanner's `scan_once`. The recorded run
 is kept in `demo-scale-2026-11-19.txt`; both claims are exercised by
 the proof suite. At larger scale, `scale_check.py` statically ingests
 the running interpreter's CPython standard-library `asyncio` package
-whole — measured 2026-12-10 on CPython 3.12.3: 33 files, 14,299 source
-lines, 1,003 functions, 2,002 call edges, no skipped files, ingest
-35.346 seconds on that machine and the radius query 0.182 seconds.
+whole — measured 2026-12-11 on CPython 3.12.3: 33 files, 14,299 source
+lines, 1,003 functions, 1,998 call edges, no skipped files, ingest
+70.296 seconds on that machine and the radius query 0.057 seconds.
 Its example answer is checkable by hand: `base_events.run_forever`
 sits 1 hop from `base_events._run_once` and
 `base_events.run_until_complete` 2 hops. Counts are interpreter-version
 specific and timings machine-specific; the recorded run is
-`demo-scale-asyncio-2026-12-10.txt`. A duplicated name a caller
+`demo-scale-asyncio-2026-12-10.txt`. A name a function's own parameters bind is never wired to the
+module function sharing it (defaults, evaluated in the enclosing
+scope, keep their real edges). A duplicated name a caller
 neither defines nor imports gets no edge, rather than an edge to every
 function carrying it, and a receiver tail shared by two packages
 (`from pkg import b`, then `b.helper()`, beside `z.b.helper`) is
-narrowed by the caller's own imports (both proven by the suite; the
-tail fix removed 20 contradicted edges from the asyncio count above).
+narrowed by the caller's own imports (all proven by the suite; the
+tail fix removed 20 contradicted edges from the asyncio count, and
+parameter scope 4 more).
 One static heuristic is named plainly: a name carried by only one
 function in the repository resolves to that function even when the
 receiver is unknown, so an unrelated object's same-named method can

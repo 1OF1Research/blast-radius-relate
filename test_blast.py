@@ -328,8 +328,8 @@ def test_real_stdlib_json_ingest():
     """Traversal proven on real code the build did not ship: the
     CPython standard library's `json` package, copied from the
     running interpreter's own stdlib. Measured 2026-11-19 on
-    Python 3.12, re-measured 2026-12-10 after own-scope call
-    attribution and edge dedupe: 5 files, 31 functions, 24 unique
+    Python 3.12, re-measured 2026-12-11 after own-scope and parameter-scope call
+    attribution and edge dedupe: 5 files, 31 functions, 22 unique
     call edges (the earlier 39 counted nested-scope inheritance
     and repeated calls); the blast
     radius of the scanner's `scan_once` reaches `decoder.raw_decode`
@@ -423,6 +423,22 @@ def test_ambiguous_bare_name_is_disclosed():
         assert blast_radius(store3, "z.b.helper")["dependents"] == []
         assert {d["name"] for d in blast_radius(
             store3, "cyc.a")["dependents"]} == {"cyc.b2"}
+        # A parameter binds its name locally (2026-12-11): calling
+        # the parameter (or a bound lambda's) is not calling the
+        # imported function sharing the name; a default, evaluated
+        # in the enclosing scope, keeps its real edge.
+        root4 = Path(td) / "shadow"; root4.mkdir()
+        (root4 / "a.py").write_text("def helper():\n    return 1\n")
+        (root4 / "b.py").write_text(
+            "from a import helper\n"
+            "def real():\n    return helper()\n"
+            "def param(helper):\n    return helper()\n"
+            "def default(helper=helper()):\n    return helper\n"
+            "run = lambda helper: helper()\n")
+        store4 = Path(td) / "g4.relate"
+        ingest(root4, store4)
+        assert {d["name"] for d in blast_radius(
+            store4, "a.helper")["dependents"]} == {"b.real", "b.default"}
 
 
 def test_record_back_refuses_ambiguous_name():

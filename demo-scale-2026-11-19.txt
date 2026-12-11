@@ -1,10 +1,11 @@
-# Scale demonstration run — 2026-11-19, re-measured 2026-12-10
-# (own-scope call attribution + edge dedupe; earlier 29/39 counted
-# nested-scope inheritance and repeated calls, hops unchanged)
+# Scale demonstration run — 2026-11-19, re-measured 2026-12-11
+# (own-scope and parameter-scope call attribution + edge dedupe;
+# JSONArray/JSONObject receive scan_once as a parameter, so they are
+# not callers of scanner.scan_once; hops of the real chain unchanged)
 # Real code the build did not ship: CPython 3.12 stdlib `json` package,
 # copied from the running interpreter's stdlib, ingested whole.
 
-ingest: {"files": 5, "functions": 31, "call_edges": 24, "cochange_edges": 0, "skipped_files": [], "skipped": []}
+ingest: {"files": 5, "functions": 31, "call_edges": 22, "cochange_edges": 0, "skipped_files": [], "skipped": []}
 
 ask scan_once (default max_hops=4):
 {
@@ -12,16 +13,6 @@ ask scan_once (default max_hops=4):
   "found": true,
   "max_hops": 4,
   "dependents": [
-    {
-      "name": "decoder.JSONArray",
-      "hops": 1,
-      "score": 1.0
-    },
-    {
-      "name": "decoder.JSONObject",
-      "hops": 1,
-      "score": 1.0
-    },
     {
       "name": "decoder.raw_decode",
       "hops": 1,
@@ -58,16 +49,6 @@ ask scan_once (max_hops=2 — the limit is honored and echoed):
   "found": true,
   "max_hops": 2,
   "dependents": [
-    {
-      "name": "decoder.JSONArray",
-      "hops": 1,
-      "score": 1.0
-    },
-    {
-      "name": "decoder.JSONObject",
-      "hops": 1,
-      "score": 1.0
-    },
     {
       "name": "decoder.raw_decode",
       "hops": 1,

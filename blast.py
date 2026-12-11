@@ -329,26 +329,61 @@ def parse_repo(root: Path):
             visit(node, root=True)
             return out
 
+        def resolved_calls(node):
+            """Own calls, minus names the function's parameters bind.
+
+            A parameter is a local binding, not the module function
+            sharing its name: before 2026-12-11 `def f(helper):
+            return helper()` (and the bound-lambda form) wired f to
+            an imported helper it never calls. Only body calls are
+            shadowed -- decorators and defaults run in the enclosing
+            scope, so `def f(helper=helper())` keeps its real edge.
+            A parameter receiver carries no scope hint (self aside).
+            """
+            fn = node if isinstance(node, (ast.FunctionDef,
+                    ast.AsyncFunctionDef)) else getattr(node, "value", None)
+            params, body = set(), []
+            if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef,
+                               ast.Lambda)):
+                a = fn.args
+                params = {x.arg for x in a.posonlyargs + a.args +
+                          a.kwonlyargs}
+                params |= {x.arg for x in (a.vararg, a.kwarg) if x}
+                body = fn.body if isinstance(fn.body, list) else [fn.body]
+            body_ids = {id(n) for stmt in body for n in ast.walk(stmt)}
+            out = []
+            for sub in own_calls(node):
+                if id(sub) in body_ids and isinstance(sub.func, ast.Name) \
+                        and sub.func.id in params:
+                    continue
+                got = call_of(sub, scopes[id(node)])
+                if got and id(sub) in body_ids and \
+                        isinstance(sub.func, ast.Attribute) and \
+                        isinstance(sub.func.value, ast.Name) and \
+                        sub.func.value.id in params and not \
+                        (sub.func.value.id == "self" and scopes[id(node)]):
+                    got = (got[0], None)
+                if got:
+                    out.append((sub, got))
+            return out
+
         for node in fnodes:
             qname = qname_of(node)
             functions[qname] = rel
             wraps = getattr(node, "_wraps", None)
-            for sub in own_calls(node):
+            mine = resolved_calls(node)
+            for sub, got in mine:
                 if wraps is not None and sub is getattr(
                         node, "value", None):
                     continue  # the partial(...) call itself
-                got = call_of(sub, scopes[id(node)])
-                if got:
-                    calls.append((qname, got[0], got[1]))
+                calls.append((qname, got[0], got[1]))
             if wraps is not None:
                 wrapped = wraps[0] if wraps[0] in flat_count else \
                     aliases.get(wraps[0], wraps[0])
                 calls.append((qname, wrapped, wraps[1]))
             if _is_test_file(rel):
-                for sub in own_calls(node):
-                    got = call_of(sub, scopes[id(node)])
-                    if got:
-                        covers.append((qname, got[0], got[1]))
+                for sub, got in mine:
+                    covers.append((qname, got[0], got[1]))
     return files, functions, calls, covers, skipped
 
 
